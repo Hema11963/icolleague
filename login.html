@@ -21,13 +21,20 @@
     </div>
     <script src="js/script.js"></script>
     <script>
+        // Initialize data if not present (handled better in script.js, but good to have safety)
+        if (!localStorage.getItem('users')) {
+            const initialUsers = [
+                { "id": "1", "username": "admin", "password": "password123" }
+            ];
+            localStorage.setItem('users', JSON.stringify(initialUsers));
+        }
+
         document.getElementById('login-form').onsubmit = async (e) => {
             e.preventDefault();
             const user = document.getElementById('username').value;
             const pass = document.getElementById('password').value;
 
-            const res = await fetch('/users');
-            const users = await res.json();
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
             const found = users.find(u => u.username === user && u.password === pass);
 
             if (found) {

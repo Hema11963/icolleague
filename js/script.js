@@ -3,6 +3,28 @@ if (!localStorage.getItem('isAuthenticated') && !window.location.pathname.endsWi
     window.location.href = 'login.html';
 }
 
+// Data Initialization
+function initializeData() {
+    if (!localStorage.getItem('contacts')) {
+        const initialContacts = [
+            { "name": "Vishnu", "role": "devloper", "location": "salem", "email": "vishnu@gmail.com", "phone": "1234567890", "id": "1" },
+            { "name": "kiran", "role": "developer", "location": "salem", "email": "kiran@gmail.com", "phone": "1234567890", "id": "2" },
+            { "name": "rohith", "role": "designer", "location": "Madurai", "email": "rohtih@gmail.com", "phone": "1234567890", "id": "3" },
+            { "name": "senthil", "role": "Dummy", "location": "dummy", "email": "dummy@gmail.com", "phone": "1234567890", "id": "4" }
+        ];
+        localStorage.setItem('contacts', JSON.stringify(initialContacts));
+    }
+    if (!localStorage.getItem('documents')) {
+        localStorage.setItem('documents', JSON.stringify([]));
+    }
+    if (!localStorage.getItem('users')) {
+        const initialUsers = [
+            { "id": "1", "username": "admin", "password": "password123" }
+        ];
+        localStorage.setItem('users', JSON.stringify(initialUsers));
+    }
+}
+
 // Persistent storage for chat histories
 let assistantChatHistory = `<div class="chat-message bot">Hello! I'm your assistant. How can I help you today?</div>`;
 const contactChatHistories = {}; // Map of contactId -> html string
@@ -79,13 +101,22 @@ function showSection(sectionId, extraData = null) {
     }
 }
 
+function getContacts() {
+    return JSON.parse(localStorage.getItem('contacts') || '[]');
+}
+
+function saveContacts(contacts) {
+    localStorage.setItem('contacts', JSON.stringify(contacts));
+}
+
 async function fetchContacts() {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = '<h2>Contacts</h2><p>Loading...</p>';
 
     try {
-        const response = await fetch('/contacts');
-        const contacts = await response.json();
+        // Simulate network delay
+        await new Promise(r => setTimeout(r, 300));
+        const contacts = getContacts();
 
         if (contacts.length === 0) {
             mainContent.innerHTML = '<h2>Contacts</h2><p>No contacts found.</p>';
@@ -133,9 +164,19 @@ async function fetchContacts() {
 async function deleteContact(id) {
     if (!confirm("Are you sure?")) return;
     try {
-        const res = await fetch(`/contacts/${id}`, { method: 'DELETE' });
-        if (res.ok) fetchContacts();
+        let contacts = getContacts();
+        contacts = contacts.filter(c => c.id.toString() !== id.toString());
+        saveContacts(contacts);
+        fetchContacts();
     } catch (e) { console.error(e); }
+}
+
+function getDocuments() {
+    return JSON.parse(localStorage.getItem('documents') || '[]');
+}
+
+function saveDocuments(docs) {
+    localStorage.setItem('documents', JSON.stringify(docs));
 }
 
 async function fetchDocuments() {
@@ -143,8 +184,8 @@ async function fetchDocuments() {
     mainContent.innerHTML = '<h2>Documents</h2><p>Loading...</p>';
 
     try {
-        const response = await fetch('/documents');
-        const documents = await response.json();
+        await new Promise(r => setTimeout(r, 300));
+        const documents = getDocuments();
         let html = `
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2>Documents</h2>
@@ -187,18 +228,17 @@ async function saveContact(event) {
         role: formData.get('role'),
         location: formData.get('location'),
         email: formData.get('email'),
-        phone: formData.get('phone')
+        phone: formData.get('phone'),
+        id: Date.now().toString()
     };
 
     if (!newContact.name) return alert("Name is required");
 
     try {
-        const response = await fetch('/contacts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(newContact)
-        });
-        if (response.ok) { showSection('contacts'); }
+        const contacts = getContacts();
+        contacts.push(newContact);
+        saveContacts(contacts);
+        showSection('contacts');
     } catch (e) { alert(e.message); }
 }
 
@@ -207,16 +247,15 @@ async function saveDocument(event) {
     const formData = new FormData(event.target);
     const newDoc = {
         title: formData.get('title'),
-        content: formData.get('content')
+        content: formData.get('content'),
+        id: Date.now().toString()
     };
     if (!newDoc.title) return alert("Title required");
     try {
-        const response = await fetch('/documents', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(newDoc)
-        });
-        if (response.ok) { showSection('documents'); }
+        const docs = getDocuments();
+        docs.push(newDoc);
+        saveDocuments(docs);
+        showSection('documents');
     } catch (e) { console.error(e); }
 }
 
@@ -242,12 +281,10 @@ async function handleAssistantQuery() {
     let responseText = "";
 
     if (query.includes('list contacts')) {
-        const res = await fetch('/contacts');
-        const data = await res.json();
+        const data = getContacts();
         responseText = "Contacts: " + data.map(c => c.name).join(', ');
     } else if (query.includes('documents')) {
-        const res = await fetch('/documents');
-        const data = await res.json();
+        const data = getDocuments();
         responseText = "Documents: " + data.map(d => d.title).join(', ');
     } else if (query.includes('help')) {
         responseText = "Available commands: list contacts, show documents, or type a name.";
@@ -256,8 +293,7 @@ async function handleAssistantQuery() {
     if (!responseText) {
         const searchTerm = query.replace('find', '').replace('contact', '').trim();
         if (searchTerm.length >= 2) {
-            const res = await fetch('/contacts');
-            const contacts = await res.json();
+            const contacts = getContacts();
             const matches = contacts.filter(c => Object.values(c).some(v => v && v.toString().toLowerCase().includes(searchTerm)));
 
             if (matches.length === 1) {
@@ -298,6 +334,7 @@ function openChatForContact(contact) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    initializeData(); // Ensure defaults exist
     if (localStorage.getItem('isAuthenticated')) {
         showSection('home');
     }

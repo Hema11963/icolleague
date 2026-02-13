@@ -26,25 +26,25 @@
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
 
-            // Basic check if user exists
-            const resCheck = await fetch('/users');
-            const users = await resCheck.json();
+            // Get existing users
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+
+            // Check if user exists
             if (users.find(u => u.username === username)) {
                 return alert('Username already exists');
             }
 
-            const res = await fetch('/users', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
+            // Add new user
+            users.push({
+                id: Date.now().toString(),
+                username,
+                password
             });
 
-            if (res.ok) {
-                alert('Registration successful! Please login.');
-                window.location.href = 'login.html';
-            } else {
-                alert('Registration failed');
-            }
+            localStorage.setItem('users', JSON.stringify(users));
+
+            alert('Registration successful! Please login.');
+            window.location.href = 'login.html';
         };
     </script>
 </body>
